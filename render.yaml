@@ -1,0 +1,28 @@
+# Render Blueprint: New > Blueprint > pick this repo. A static site: free, never sleeps.
+# After the four backends are deployed, set these to their URLs if Render gave them
+# different names (Dashboard > ai-portfolio > Environment), then redeploy.
+services:
+  - type: web
+    name: ai-portfolio
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_REGULENS_URL
+        value: https://regulens-rag.onrender.com
+      - key: VITE_FRAUD_URL
+        value: https://fraudstream-scoring.onrender.com
+      - key: VITE_GATEWAY_URL
+        value: https://spring-llm-gateway.onrender.com
+      - key: VITE_STORY2CASE_URL
+        value: https://story2case-agent.onrender.com
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY

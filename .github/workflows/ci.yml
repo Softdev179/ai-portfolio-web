@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    # The real thing: builds all four backends from their repos with the same Dockerfiles
+    # Render uses, starts them the way the Render blueprints do (no Groq key, so the LLM paths
+    # exercise their offline / mock fallbacks), and drives the built UI with Playwright.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: Softdev179/regulens-rag, path: backends/regulens }
+      - uses: actions/checkout@v4
+        with: { repository: Softdev179/fraudstream-kafka-ml, path: backends/fraud }
+      - uses: actions/checkout@v4
+        with: { repository: Softdev179/spring-llm-gateway, path: backends/gateway }
+      - uses: actions/checkout@v4
+        with: { repository: Softdev179/story2case-agent, path: backends/story }
+      - name: Build backend images
+        run: |
+          docker build -q -t regulens backends/regulens &
+          docker build -q -t fraud backends/fraud/scoring-service &
+          docker build -q -t gateway backends/gateway &
+          docker build -q -t story backends/story &
+          wait
+      - name: Start backends like Render (512 MB each, $PORT)
+        run: |
+          docker run -d --name regulens --memory=512m -p 8101:10000 -e PORT=10000 -e LLM_PROVIDER=fake \
+            -e AUTO_INGEST_DIR=data/sample_docs -e RATE_LIMIT_PER_MINUTE=60 regulens
+          docker run -d --name fraud --memory=512m -p 8102:10000 -e PORT=10000 -e SPRING_PROFILES_ACTIVE=render fraud
+          docker run -d --name gateway --memory=512m -p 8103:10000 -e PORT=10000 -e SPRING_PROFILES_ACTIVE=render gateway
+          docker run -d --name story --memory=512m -p 8104:10000 -e PORT=10000 -e CASE_DB=/tmp/cases.db story
+          for url in localhost:8101/health localhost:8102/actuator/health localhost:8103/actuator/health localhost:8104/health; do
+            for i in $(seq 1 60); do curl -sf $url > /dev/null && echo "up: $url" && break; sleep 2; done
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the UI against the local backends
+        run: npm run build
+        env:
+          VITE_REGULENS_URL: http://localhost:8101
+          VITE_FRAUD_URL: http://localhost:8102
+          VITE_GATEWAY_URL: http://localhost:8103
+          VITE_STORY2CASE_URL: http://localhost:8104
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - name: Memory used by each backend
+        if: always()
+        run: docker stats --no-stream
+      - name: Backend logs
+        if: failure()
+        run: for c in regulens fraud gateway story; do echo "== $c"; docker logs --tail 80 $c; done

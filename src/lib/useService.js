@@ -21,7 +21,11 @@ async function wake(key) {
   let first = true;
   while (Date.now() - started < GIVE_UP_MS) {
     const res = await call(svc.url, svc.health, { timeoutMs: 20000 });
-    if (res.ok) {
+    // Only a JSON health body counts: while a free service wakes, Render can answer with an
+    // HTML loading page, which must not be mistaken for a live service.
+    const healthy = res.ok && res.data && typeof res.data === 'object'
+      && (res.data.status === 'ok' || res.data.status === 'UP');
+    if (healthy) {
       set(key, { status: 'ready', wokeInMs: first ? null : Date.now() - started });
       return;
     }

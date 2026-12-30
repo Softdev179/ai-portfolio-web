@@ -1,5 +1,7 @@
 # ai-portfolio-web
 
+**Live demo: https://ai-portfolio-spx6.onrender.com**
+
 A React front end for four AI systems built for banking use cases. Each page lets you use one system and
 shows, step by step, what the backend did with your request.
 
@@ -13,7 +15,7 @@ shows, step by step, what the backend did with your request.
 ## How it fits together
 
 ```
- Browser ── React static site (Render, free, always on)
+ Browser ── React static site at https://ai-portfolio-spx6.onrender.com (Render, free, always on)
     │
     ├── ReguLens API      FastAPI, in-memory hybrid index, LLM via Groq free tier
     ├── FraudStream API   Spring Boot, XGBoost model in ONNX, REST profile (no Kafka on the free tier)

@@ -87,7 +87,7 @@ function buildTrace(res, info) {
     title: `Answer written by ${ANSWERED_BY[res.answered_by] || res.answered_by}`,
     detail: res.answered_by === 'llm'
       ? `${info?.llm || 'Model'} was told to answer only from the numbered passages and cite them.${u.total_tokens ? ` ${u.total_tokens} tokens.` : ''}`
-      : 'The pipeline keeps working without the LLM: it picks the best-matching sentence from each top passage and cites it.',
+      : 'The pipeline keeps working without the LLM: it quotes the sentences, or list items, from the top passages that best match the question, skipping code and headings, and cites each one.',
     tone: res.answered_by === 'offline-fallback' ? 'review' : 'neutral',
   });
   steps.push(res.refused
